@@ -25,6 +25,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 #include "r_ssao.h"
+#include "r_bloomhdr.h"
 #define NO_SDL_VULKAN_TYPEDEFS
 #include "cfgfile.h"
 #include "bgmusic.h"
@@ -119,8 +120,17 @@ cvar_t		  vid_filter = {"vid_filter", "1", CVAR_ARCHIVE};
 cvar_t		  vid_anisotropic = {"vid_anisotropic", "1", CVAR_ARCHIVE};
 cvar_t		  vid_fsaa = {"vid_fsaa", "4", CVAR_ARCHIVE};
 cvar_t		  vid_fsaamode = {"vid_fsaamode", "0", CVAR_ARCHIVE};
-cvar_t		  vid_gamma = {"gamma", "0.9", CVAR_ARCHIVE};		// johnfitz -- moved here from view.c
-cvar_t		  vid_contrast = {"contrast", "1.4", CVAR_ARCHIVE}; // QuakeSpasm, MarkV
+// cvar_t		  vid_gamma = {"gamma", "1.0", CVAR_ARCHIVE};		// johnfitz -- moved here from view.c
+// cvar_t		  vid_contrast = {"contrast", "1.0", CVAR_ARCHIVE}; // QuakeSpasm, MarkV
+cvar_t		  hdr_enabled = {"hdr_enabled", "0", CVAR_ARCHIVE}; // HDR
+cvar_t		  tonemap_shoulder = {"tonemap_shoulder", "0.18", CVAR_ARCHIVE}; // HDR
+cvar_t		  tonemap_toe = {"tonemap_toe", "0.95", CVAR_ARCHIVE}; // HDR
+cvar_t		  tonemap_blowout = {"tonemap_blowout", "0", CVAR_ARCHIVE}; // HDR
+cvar_t		  hdr_peak = {"hdr_peak", "400", CVAR_ARCHIVE}; // HDR
+cvar_t		  hdr_paperscene = {"hdr_paperscene", "250", CVAR_ARCHIVE}; // HDR
+cvar_t		  hdr_paperui = {"hdr_paperui", "80", CVAR_ARCHIVE}; // HDR
+cvar_t		  sdr_paperscene = {"sdr_paperscene", "80", CVAR_ARCHIVE}; // HDR
+cvar_t		  sdr_paperui = {"sdr_paperui", "80", CVAR_ARCHIVE}; // HDR
 #if defined(_DEBUG)
 static cvar_t r_raydebug = {"r_raydebug", "0", 0};
 #endif
@@ -264,8 +274,16 @@ VID_Gamma_Init -- call on init
 */
 static void VID_Gamma_Init (void)
 {
-	Cvar_RegisterVariable (&vid_gamma);
-	Cvar_RegisterVariable (&vid_contrast);
+	// Cvar_RegisterVariable (&vid_gamma);
+	// Cvar_RegisterVariable (&vid_contrast);
+	Cvar_RegisterVariable (&tonemap_shoulder);
+	Cvar_RegisterVariable (&tonemap_toe);
+	Cvar_RegisterVariable (&tonemap_blowout);
+	Cvar_RegisterVariable (&hdr_peak);
+	Cvar_RegisterVariable (&hdr_paperscene);
+	Cvar_RegisterVariable (&hdr_paperui);
+	Cvar_RegisterVariable (&sdr_paperscene);
+	Cvar_RegisterVariable (&sdr_paperui);
 }
 
 /*
@@ -1532,14 +1550,31 @@ static void GL_InitDevice (void)
 
 	if (extended_format_support == VK_TRUE)
 	{
-		vkGetPhysicalDeviceFormatProperties (vulkan_physical_device, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &format_properties);
-		qboolean a2_b10_g10_r10_support = (format_properties.optimalTilingFeatures & REQUIRED_COLOR_BUFFER_FEATURES) == REQUIRED_COLOR_BUFFER_FEATURES;
+		// vkGetPhysicalDeviceFormatProperties (vulkan_physical_device, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &format_properties);
+		// qboolean a2_b10_g10_r10_support = (format_properties.optimalTilingFeatures & REQUIRED_COLOR_BUFFER_FEATURES) == REQUIRED_COLOR_BUFFER_FEATURES;
+		//
+		// if (a2_b10_g10_r10_support)
+		// {
+		// 	Con_Printf ("Using A2B10G10R10 color buffer format\n");
+		// 	vulkan_globals.color_format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+		// }
 
-		if (a2_b10_g10_r10_support)
+		vkGetPhysicalDeviceFormatProperties (vulkan_physical_device, VK_FORMAT_R16G16B16A16_SFLOAT, &format_properties);
+		qboolean hdr_support = (format_properties.optimalTilingFeatures & REQUIRED_COLOR_BUFFER_FEATURES) == REQUIRED_COLOR_BUFFER_FEATURES;
+
+		if (hdr_support)
 		{
-			Con_Printf ("Using A2B10G10R10 color buffer format\n");
-			vulkan_globals.color_format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+			Con_Printf ("Using VK_FORMAT_R16G16B16A16_SFLOAT color buffer format\n");
+			vulkan_globals.color_format = VK_FORMAT_R16G16B16A16_SFLOAT;
 		}
+		else
+		{
+			Sys_Error ("HDR failed vkGetPhysicalDeviceFormatProperties.");
+		}
+	}
+	else
+	{
+		Sys_Error ("HDR failed extended_format_support.");
 	}
 
 	// Find depth format
@@ -2591,30 +2626,35 @@ static qboolean GL_CreateSwapChain (void)
 	if (err != VK_SUCCESS)
 		Sys_Error ("fpGetPhysicalDeviceSurfaceFormatsKHR failed with code %i", (int)err);
 
-	VkFormat		swap_chain_format = VK_FORMAT_B8G8R8A8_UNORM;
-	VkColorSpaceKHR swap_chain_color_space = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+	// sRGB SDR
+	// VkFormat		swap_chain_format = VK_FORMAT_B8G8R8A8_UNORM;
+	// VkColorSpaceKHR swap_chain_color_space = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+	//
+	// if (surface_formats[0].format != VK_FORMAT_UNDEFINED || format_count > 1)
+	// {
+	// 	qboolean found_wanted_format = false;
+	// 	for (i = 0; i < format_count; ++i)
+	// 	{
+	// 		if (surface_formats[i].format == swap_chain_format && surface_formats[i].colorSpace == swap_chain_color_space)
+	// 		{
+	// 			found_wanted_format = true;
+	// 			break;
+	// 		}
+	// 	}
+	//
+	// 	// If we can't find VK_FORMAT_B8G8R8A8_UNORM/VK_COLOR_SPACE_SRGB_NONLINEAR_KHR select first entry
+	// 	// I doubt this will ever happen, but the spec doesn't guarantee it
+	// 	if (!found_wanted_format)
+	// 	{
+	// 		swap_chain_format = surface_formats[0].format;
+	// 		swap_chain_color_space = surface_formats[0].colorSpace;
+	// 	}
+	// }
 
-	if (surface_formats[0].format != VK_FORMAT_UNDEFINED || format_count > 1)
-	{
-		qboolean found_wanted_format = false;
-		for (i = 0; i < format_count; ++i)
-		{
-			if (surface_formats[i].format == swap_chain_format && surface_formats[i].colorSpace == swap_chain_color_space)
-			{
-				found_wanted_format = true;
-				break;
-			}
-		}
-
-		// If we can't find VK_FORMAT_B8G8R8A8_UNORM/VK_COLOR_SPACE_SRGB_NONLINEAR_KHR select first entry
-		// I doubt this will ever happen, but the spec doesn't guarantee it
-		if (!found_wanted_format)
-		{
-			swap_chain_format = surface_formats[0].format;
-			swap_chain_color_space = surface_formats[0].colorSpace;
-		}
-	}
-
+	// scRGB HDR
+	VkFormat		swap_chain_format = VK_FORMAT_R16G16B16A16_SFLOAT;
+	VkColorSpaceKHR swap_chain_color_space = VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
+	
 	uint32_t present_mode_count = 0;
 	err = fpGetPhysicalDeviceSurfacePresentModesKHR (vulkan_physical_device, vulkan_surface, &present_mode_count, NULL);
 	if (err != VK_SUCCESS)
@@ -2847,6 +2887,7 @@ static void GL_CreateRenderResources (void)
 		GL_CreateUIColorBuffer ();
 	GL_CreateDepthBuffer ();
 	R_CreateSSAO (depth_buffer);
+	R_CreateBloomHDR (color_buffers_view);
 	R_CreateRenderPasses ();
 	GL_CreateFrameBuffers ();
 	R_CreatePipelines ();
@@ -2942,6 +2983,7 @@ static void GL_DestroyRenderResources (void)
 	}
 	vkDestroyImageView (vulkan_globals.device, depth_buffer_view, NULL);
 	R_DestroySSAO ();
+	R_DestroyBloomHDR ();
 	vkDestroyImage (vulkan_globals.device, depth_buffer, NULL);
 	R_FreeVulkanMemory (&depth_buffer_memory, &num_vulkan_misc_allocations);
 
@@ -3179,11 +3221,12 @@ qboolean GL_BeginRendering (qboolean use_tasks, task_handle_t *begin_rendering_t
 	const qboolean	 oit_mode_changed = (requested_oit_mode != frame_oit_mode);
 	frame_oit_mode = requested_oit_mode;
 	const qboolean render_pass_setup_changed = R_SetupRenderPasses ();
+	const qboolean bloom_setup_changed = R_BloomHDRMipsChanged ();
 
 	int render_width, render_height;
 	VID_GetRenderSize (&render_width, &render_height);
 	const qboolean render_size_changed = render_width != vid.render_width || render_height != vid.render_height;
-	if (vid.restart_next_frame || (render_resources_created && (oit_mode_changed || render_pass_setup_changed || render_size_changed)))
+	if (vid.restart_next_frame || (render_resources_created && (oit_mode_changed || render_pass_setup_changed || render_size_changed || bloom_setup_changed)))
 	{
 		VID_Restart (false);
 		vid.restart_next_frame = false;
@@ -3271,8 +3314,11 @@ qboolean GL_AcquireNextSwapChainImage (void)
 
 void ScheduleScreenshotCopy (VkCommandBuffer command_buffer, VkBuffer *buffer, vulkan_memory_t *memory)
 {
+	const size_t bytes_per_pixel = vulkan_globals.swap_chain_format == VK_FORMAT_R16G16B16A16_SFLOAT ? 8 : 4;
+	const size_t buffer_size = (size_t)glwidth * glheight * bytes_per_pixel;
+
 	R_CreateBuffer (
-		buffer, memory, glwidth * glheight * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, NULL,
+		buffer, memory, buffer_size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, NULL,
 		NULL, "Screenshot");
 
 	{
@@ -3327,6 +3373,39 @@ void ScheduleScreenshotCopy (VkCommandBuffer command_buffer, VkBuffer *buffer, v
 	}
 }
 
+static float ScreenshotConvertHalfToFloat (uint16_t value)
+{
+	const unsigned exponent = (value >> 10) & 0x1f;
+	const unsigned mantissa = value & 0x03ff;
+	float		   result;
+
+	if (exponent == 0)
+		result = ldexpf ((float)mantissa, -24);
+	else if (exponent == 0x1f)
+		result = mantissa ? 0.0f : FLT_MAX;
+	else
+		result = ldexpf ((float)(mantissa | 0x0400), (int)exponent - 25);
+
+	return (value & 0x8000) ? -result : result;
+}
+
+static uint16_t ScreenshotEncodePq (float x)
+{
+	// PQ encode
+	static const float PQ_constant_M1 = 0.1593017578125f;
+	static const float PQ_constant_M2 = 78.84375f;
+	static const float PQ_constant_C1 = 0.8359375f;
+	static const float PQ_constant_C2 = 18.8515625f;
+	static const float PQ_constant_C3 = 18.6875f;
+
+	x /= 10000.f; // 10000 nits max
+	float colorPow = pow (x, PQ_constant_M1);
+	float numerator = PQ_constant_C1 + PQ_constant_C2 * colorPow;
+	float denominator = 1.f + PQ_constant_C3 * colorPow;
+	float pq = pow (numerator / denominator, PQ_constant_M2);
+	return (uint16_t)(pq * 65535.0f + 0.5f); // packed
+}
+
 void WriteScreenshot (VkBuffer buffer, vulkan_memory_t memory)
 {
 	SDL_LockMutex (vulkan_globals.queue_mutex);
@@ -3334,8 +3413,10 @@ void WriteScreenshot (VkBuffer buffer, vulkan_memory_t memory)
 	SDL_UnlockMutex (vulkan_globals.queue_mutex);
 	vulkan_globals.device_idle = true;
 
+	const qboolean is_scrgb = vulkan_globals.swap_chain_format == VK_FORMAT_R16G16B16A16_SFLOAT; // TODO: HDR10 whenever that's implemented
+
 	void *buffer_ptr;
-	vkMapMemory (vulkan_globals.device, memory.handle, 0, glwidth * glheight * 4, 0, &buffer_ptr);
+	vkMapMemory (vulkan_globals.device, memory.handle, 0, VK_WHOLE_SIZE, 0, &buffer_ptr);
 
 	ZEROED_STRUCT (VkMappedMemoryRange, range);
 	range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
@@ -3346,6 +3427,8 @@ void WriteScreenshot (VkBuffer buffer, vulkan_memory_t memory)
 	qboolean bgra = (vulkan_globals.swap_chain_format == VK_FORMAT_B8G8R8A8_UNORM) || (vulkan_globals.swap_chain_format == VK_FORMAT_B8G8R8A8_SRGB);
 	if (bgra)
 	{
+		assert (!is_scrgb);
+		
 		byte	 *data = (byte *)buffer_ptr;
 		const int size = glwidth * glheight * 4;
 		for (int i = 0; i < size; i += 4)
@@ -3357,12 +3440,46 @@ void WriteScreenshot (VkBuffer buffer, vulkan_memory_t memory)
 	}
 
 	// with the Steam API active, screenshots go to the Steam library instead (from Ironwail)
-	if (Steam_SaveScreenshot (buffer_ptr, glwidth, glheight))
+	if (!is_scrgb && Steam_SaveScreenshot (buffer_ptr, glwidth, glheight)) // TODO: Steam only accepts 8bit?
 		Con_Printf ("Wrote screenshot to the Steam library\n");
 	else
 	{
 		qboolean ok;
-		if (!q_strncasecmp (screenshot_ext, "png", sizeof (screenshot_ext)))
+		if (is_scrgb /*&& !q_strncasecmp (screenshot_ext, "png", sizeof (screenshot_ext))*/) // force PNG
+		{
+			const size_t pixel_count = (size_t)glwidth * glheight;
+			byte		*png_pixels = (byte *)Mem_Alloc (pixel_count * 8); // TODO: make Image_WritePNG accept uint16_t?
+
+			const uint16_t *src = (const uint16_t *)buffer_ptr;
+			for (size_t i = 0; i < pixel_count; i++)
+			{
+				// to 32bit float
+				float r = ScreenshotConvertHalfToFloat (src[i * 4 + 0]);
+				float g = ScreenshotConvertHalfToFloat (src[i * 4 + 1]);
+				float b = ScreenshotConvertHalfToFloat (src[i * 4 + 2]);
+
+				// BT709 to BT2020
+				r = 0.627404f * r + 0.329283f * g + 0.043313f * b;
+				g = 0.069097f * r + 0.919540f * g + 0.011362f * b;
+				b = 0.016391f * r + 0.088013f * g + 0.895595f * b;
+
+				// PQ encode
+				const float channels[3] = {r, g, b};
+				for (int c = 0; c < 3; c++)
+				{
+					const uint16_t value = ScreenshotEncodePq (channels[c] * 80.f); // 1 = 80 nits
+					png_pixels[i * 8 + c * 2 + 0] = (byte)(value >> 8);
+					png_pixels[i * 8 + c * 2 + 1] = (byte)value;
+				}
+
+				// 1 alpha
+				png_pixels[i * 8 + 6] = 0xff;
+				png_pixels[i * 8 + 7] = 0xff;
+			}
+			ok = Image_WritePNG (screenshot_imagename, png_pixels, glwidth, glheight, 64, true);
+			Mem_Free (png_pixels);
+		}
+		else if (!q_strncasecmp (screenshot_ext, "png", sizeof (screenshot_ext)))
 			ok = Image_WritePNG (screenshot_imagename, buffer_ptr, glwidth, glheight, 32, true);
 		else if (!q_strncasecmp (screenshot_ext, "tga", sizeof (screenshot_ext)))
 			ok = Image_WriteTGA (screenshot_imagename, buffer_ptr, glwidth, glheight, 32, true);
@@ -3381,6 +3498,7 @@ void WriteScreenshot (VkBuffer buffer, vulkan_memory_t memory)
 			Con_Printf ("SCR_ScreenShot_f: Couldn't create %s\n", screenshot_imagename);
 	}
 
+	vkUnmapMemory (vulkan_globals.device, memory.handle);
 	R_FreeBuffer (buffer, &memory, NULL);
 }
 
@@ -3474,12 +3592,20 @@ static void GL_EndRenderingTask (end_rendering_parms_t *parms)
 
 		// Render post process
 		GL_Viewport (cbx, 0, 0, vid.width, vid.height, 0.0f, 1.0f);
-		float postprocess_values[2] = {vid_gamma.value, q_min (2.0f, q_max (1.0f, vid_contrast.value))};
-
+		float postprocess_values[5] = {
+			// vid_gamma.value,
+			// q_min (2.0f, q_max (1.0f, vid_contrast.value)),
+			tonemap_shoulder.value,
+			hdr_enabled.value ? tonemap_toe.value : tonemap_toe.value * 0.95f, // good enough correction against SDR mismatch
+			hdr_enabled.value ? hdr_peak.value : 80.f,
+			hdr_enabled.value ? hdr_paperscene.value : sdr_paperscene.value,
+			tonemap_blowout.value,
+		};
+		
 		R_BindPipeline (cbx, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkan_globals.postprocess_pipeline);
 		vkCmdBindDescriptorSets (
 			cbx->cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkan_globals.postprocess_pipeline.layout.handle, 0, 1, &postprocess_descriptor_set, 0, NULL);
-		R_PushConstants (cbx, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 2 * sizeof (float), postprocess_values);
+		R_PushConstants (cbx, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 5 * sizeof (float), postprocess_values);
 		vkCmdDraw (cbx->cb, 3, 1, 0, 0);
 	}
 
@@ -3981,6 +4107,7 @@ void VID_Init (void)
 #if defined(_DEBUG)
 	Cvar_RegisterVariable (&r_raydebug);
 #endif
+	Cvar_RegisterVariable (&hdr_enabled);
 	Cvar_SetCallback (&vid_fullscreen, VID_Changed_f);
 	Cvar_SetCallback (&vid_width, VID_Changed_f);
 	Cvar_SetCallback (&vid_height, VID_Changed_f);
@@ -4980,7 +5107,8 @@ void SCR_ScreenShot_f (void)
 	GL_SynchronizeEndRenderingTask ();
 
 	if ((vulkan_globals.swap_chain_format != VK_FORMAT_B8G8R8A8_UNORM) && (vulkan_globals.swap_chain_format != VK_FORMAT_B8G8R8A8_SRGB) &&
-		(vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_UNORM) && (vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_SRGB))
+		(vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_UNORM) && (vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_SRGB) &&
+		(vulkan_globals.swap_chain_format != VK_FORMAT_R16G16B16A16_SFLOAT))
 	{
 		Con_Printf ("SCR_ScreenShot_f: Unsupported surface format\n");
 		return;
@@ -5001,6 +5129,12 @@ void SCR_ScreenShot_f (void)
 		}
 	}
 
+	if (vulkan_globals.swap_chain_format == VK_FORMAT_R16G16B16A16_SFLOAT && q_strcasecmp (screenshot_ext, "png"))
+	{
+		Con_Printf ("SCR_ScreenShot_f: scRGB screenshots require PNG format\n");
+		return;
+	}
+
 	// read quality as the 3rd param (only used for JPG)
 	screenshot_quality = 90;
 	if (Cmd_Argc () >= 3)
@@ -5012,7 +5146,8 @@ void SCR_ScreenShot_f (void)
 	}
 
 	if ((vulkan_globals.swap_chain_format != VK_FORMAT_B8G8R8A8_UNORM) && (vulkan_globals.swap_chain_format != VK_FORMAT_B8G8R8A8_SRGB) &&
-		(vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_UNORM) && (vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_SRGB))
+		(vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_UNORM) && (vulkan_globals.swap_chain_format != VK_FORMAT_R8G8B8A8_SRGB) &&
+		(vulkan_globals.swap_chain_format != VK_FORMAT_R16G16B16A16_SFLOAT))
 	{
 		Con_Printf ("SCR_ScreenShot_f: Unsupported surface format\n");
 		return;

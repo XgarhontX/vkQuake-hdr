@@ -229,6 +229,8 @@ typedef enum
 	SCBX_GUI,
 	SCBX_POST_PROCESS,
 	SCBX_ENTITY_SSAO,
+	SCBX_BLOOMHDR_GENERATE,
+	SCBX_BLOOMHDR_COMPOSITE,
 	SCBX_NUM,
 	// Last pass before UI
 	SCBX_MAIN_OPAQUE_PASS_LAST = SCBX_FTE_PARTICLES_BLEND,
@@ -311,6 +313,8 @@ static const int SECONDARY_CB_MULTIPLICITY[SCBX_NUM] = {
 	1,				  // SCBX_GUI,
 	1,				  // SCBX_POST_PROCESS,
 	1,				  // SCBX_ENTITY_SSAO
+	1,				  // SCBX_BLOOMHDR_GENERATE
+	1,				  // SCBX_BLOOMHDR_COMPOSITE
 };
 
 // A command buffer and its current drawing state. Only one task uses a context
@@ -861,6 +865,11 @@ bool		   R_HasGraphicsPipeline (const cb_context_t *cbx, graphics_pipeline_t pip
 static inline void R_PushConstants (cb_context_t *cbx, VkShaderStageFlags stage_flags, int offset, int size, const void *data)
 {
 	vulkan_globals.vk_cmd_push_constants (cbx->cb, cbx->current_pipeline.layout.handle, stage_flags, offset, size, data);
+}
+
+static inline void R_PushConstants_UIBrightness (cb_context_t *cbx, float brightness_ratio_inv)
+{
+	R_PushConstants (cbx, VK_SHADER_STAGE_ALL_GRAPHICS, (4 * 4 + 3 + 1) * sizeof (float), 1 * sizeof (float), &brightness_ratio_inv);
 }
 
 static inline void R_BeginDebugUtilsLabel (cb_context_t *cbx, const char *name)
