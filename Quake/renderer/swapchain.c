@@ -174,30 +174,34 @@ qboolean R_CreateSwapchain (VkPhysicalDevice physical_device, VkSurfaceKHR surfa
 	if (err != VK_SUCCESS)
 		Sys_Error ("fpGetPhysicalDeviceSurfaceFormatsKHR failed with code %i", (int)err);
 
-	VkFormat		swap_chain_format = VK_FORMAT_B8G8R8A8_UNORM;
-	VkColorSpaceKHR swap_chain_color_space = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+	//VkFormat		swap_chain_format = VK_FORMAT_B8G8R8A8_UNORM;
+	//VkColorSpaceKHR swap_chain_color_space = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
 
-	if (surface_formats[0].format != VK_FORMAT_UNDEFINED || format_count > 1)
-	{
-		qboolean found_wanted_format = false;
-		for (i = 0; i < format_count; ++i)
-		{
-			if (surface_formats[i].format == swap_chain_format && surface_formats[i].colorSpace == swap_chain_color_space)
-			{
-				found_wanted_format = true;
-				break;
-			}
-		}
+	//if (surface_formats[0].format != VK_FORMAT_UNDEFINED || format_count > 1)
+	//{
+	//	qboolean found_wanted_format = false;
+	//	for (i = 0; i < format_count; ++i)
+	//	{
+	//		if (surface_formats[i].format == swap_chain_format && surface_formats[i].colorSpace == swap_chain_color_space)
+	//		{
+	//			found_wanted_format = true;
+	//			break;
+	//		}
+	//	}
 
-		// If we can't find VK_FORMAT_B8G8R8A8_UNORM/VK_COLOR_SPACE_SRGB_NONLINEAR_KHR select first entry
-		// I doubt this will ever happen, but the spec doesn't guarantee it
-		if (!found_wanted_format)
-		{
-			swap_chain_format = surface_formats[0].format;
-			swap_chain_color_space = surface_formats[0].colorSpace;
-		}
-	}
-
+	//	// If we can't find VK_FORMAT_B8G8R8A8_UNORM/VK_COLOR_SPACE_SRGB_NONLINEAR_KHR select first entry
+	//	// I doubt this will ever happen, but the spec doesn't guarantee it
+	//	if (!found_wanted_format)
+	//	{
+	//		swap_chain_format = surface_formats[0].format;
+	//		swap_chain_color_space = surface_formats[0].colorSpace;
+	//	}
+	//}
+	
+	// HDR scRGB
+	VkFormat		swap_chain_format = VK_FORMAT_R16G16B16A16_SFLOAT;
+	VkColorSpaceKHR swap_chain_color_space = VK_COLOR_SPACE_EXTENDED_SRGB_LINEAR_EXT;
+	
 	uint32_t present_mode_count = 0;
 	err = fpGetPhysicalDeviceSurfacePresentModesKHR (physical_device, surface, &present_mode_count, NULL);
 	if (err != VK_SUCCESS)
@@ -233,13 +237,13 @@ qboolean R_CreateSwapchain (VkPhysicalDevice physical_device, VkSurfaceKHR surfa
 	switch (present_mode)
 	{
 	case VK_PRESENT_MODE_FIFO_KHR:
-		Sys_Printf ("Using FIFO present mode\n");
+		Con_Printf ("Using FIFO present mode\n");
 		break;
 	case VK_PRESENT_MODE_MAILBOX_KHR:
-		Sys_Printf ("Using MAILBOX present mode\n");
+		Con_Printf ("Using MAILBOX present mode\n");
 		break;
 	case VK_PRESENT_MODE_IMMEDIATE_KHR:
-		Sys_Printf ("Using IMMEDIATE present mode\n");
+		Con_Printf ("Using IMMEDIATE present mode\n");
 		break;
 	default:
 		break;

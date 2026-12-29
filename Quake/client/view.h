@@ -23,8 +23,17 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #ifndef _QUAKE_VIEW_H
 #define _QUAKE_VIEW_H
 
-extern cvar_t vid_gamma;
-extern cvar_t vid_contrast;
+// extern cvar_t vid_gamma;
+// extern cvar_t vid_contrast;
+extern cvar_t hdr_enabled;
+extern cvar_t tonemap_shoulder;
+extern cvar_t tonemap_toe;
+extern cvar_t tonemap_blowout;
+extern cvar_t hdr_peak;
+extern cvar_t hdr_paperscene;
+extern cvar_t hdr_paperui;
+extern cvar_t sdr_paperscene;
+extern cvar_t sdr_paperui;
 
 extern uint8_t v_blend[4];
 
