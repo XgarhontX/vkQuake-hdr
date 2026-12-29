@@ -203,6 +203,11 @@ SHADER_OBJS = \
 	ssao_filter_comp.o \
 	ssao_filter_fp16_comp.o \
 	ssao_composite_msaa_frag.o \
+	bloomhdr_downfilter_comp.o \
+	bloomhdr_down_comp.o \
+	bloomhdr_up_comp.o \
+	bloomhdr_upfilter_comp.o \
+	bloomhdr_composite_frag.o \
 	postprocess_vert.o \
 	wboit_resolve_frag.o \
 	wboit_resolve_msaa_frag.o \
@@ -314,6 +319,36 @@ OBJS := \
 	server/server.o \
 	server/user.o \
 	server/world.o \
+GLOBJS = \
+	palette.o \
+	gl_refrag.o \
+	gl_rlight.o \
+	gl_rmain.o \
+	gl_fog.o \
+	gl_rmisc.o \
+	r_passes.o \
+	r_ssao.o \
+	r_bloomhdr.o \
+	r_part.o \
+	r_part_fte.o \
+	r_world.o \
+	gl_screen.o \
+	gl_sky.o \
+	gl_warp.o \
+	$(SYSOBJ_GL_VID) \
+	gl_draw.o \
+	image.o \
+	gl_texmgr.o \
+	gl_mesh.o \
+	gl_heap.o \
+	r_sprite.o \
+	r_alias.o \
+	r_brush.o \
+	gl_model.o
+
+OBJS := strlcat.o \
+	strlcpy.o \
+	$(GLOBJS) \
 	$(SYSOBJ_INPUT) \
 	$(COMOBJ_SND) \
 	$(SYSOBJ_SND) \
