@@ -111,6 +111,23 @@
       <AdditionalInputs>$(SolutionDir)..\..\Shaders\ssao_mip.inc;$(SolutionDir)..\..\Shaders\gtao.inc;%(AdditionalInputs)</AdditionalInputs>
       <FileType>Document</FileType>
     </CustomBuild>
+    <CustomBuild Include="..\..\Shaders\bloomhdr_downfilter.comp">
+      <AdditionalInputs>$(SolutionDir)..\..\Shaders\bloomhdr_downsample.inc;%(AdditionalInputs)</AdditionalInputs>
+      <FileType>Document</FileType>
+    </CustomBuild>
+    <CustomBuild Include="..\..\Shaders\bloomhdr_down.comp">
+      <AdditionalInputs>$(SolutionDir)..\..\Shaders\bloomhdr_downsample.inc;%(AdditionalInputs)</AdditionalInputs>
+      <FileType>Document</FileType>
+    </CustomBuild>
+    <CustomBuild Include="..\..\Shaders\bloomhdr_up.comp">
+      <FileType>Document</FileType>
+    </CustomBuild>
+    <CustomBuild Include="..\..\Shaders\bloomhdr_upfilter.comp">
+        <FileType>Document</FileType>
+    </CustomBuild>
+    <CustomBuild Include="..\..\Shaders\bloomhdr_composite.frag">
+      <FileType>Document</FileType>
+    </CustomBuild>
     <CustomBuild Include="..\..\Shaders\ssao_filter.comp">
       <AdditionalInputs>$(SolutionDir)..\..\Shaders\ssao_filter.inc;$(SolutionDir)..\..\Shaders\gtao.inc;%(AdditionalInputs)</AdditionalInputs>
       <FileType>Document</FileType>
@@ -409,6 +426,7 @@ $(VULKAN_SDK)\bin\spirv-opt.exe -Os --canonicalize-ids --strip-debug "$(Solution
     </CustomBuild>
     <None Include="..\..\Shaders\alias_common.inc" />
     <None Include="..\..\Shaders\ssao_composite.inc" />
+    <None Include="..\..\Shaders\bloomhdr_downsample.inc" />
     <None Include="..\..\Shaders\gtao.inc" />
     <None Include="..\..\Shaders\ssao_evaluate.inc" />
     <None Include="..\..\Shaders\ssao_filter.inc" />

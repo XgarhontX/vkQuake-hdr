@@ -25,6 +25,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 #include "ssao.h"
+#include "bloomhdr.h"
 #include "heap.h"
 #include <float.h>
 
@@ -1689,6 +1690,7 @@ void R_Init (void)
 	Cvar_SetCallback (&r_rtshadows, R_SetRTShadows_f);
 	Cvar_RegisterVariable (&r_indirect);
 	Cvar_RegisterVariable (&r_tasks);
+	R_InitBloomHDR ();
 	R_InitSSAO ();
 	Cvar_RegisterVariable (&r_parallelmark);
 
