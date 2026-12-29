@@ -25,6 +25,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 #include "ssao.h"
+#include "bloomhdr.h"
 #include "targets.h"
 #include "swapchain.h"
 #include "vulkan_proc.h"
@@ -116,8 +117,17 @@ cvar_t		  vid_filter = {"vid_filter", "1", CVAR_ARCHIVE};
 cvar_t		  vid_anisotropic = {"vid_anisotropic", "1", CVAR_ARCHIVE};
 cvar_t		  vid_fsaa = {"vid_fsaa", "4", CVAR_ARCHIVE};
 cvar_t		  vid_fsaamode = {"vid_fsaamode", "0", CVAR_ARCHIVE};
-cvar_t		  vid_gamma = {"gamma", "0.9", CVAR_ARCHIVE};		// johnfitz -- moved here from view.c
-cvar_t		  vid_contrast = {"contrast", "1.4", CVAR_ARCHIVE}; // QuakeSpasm, MarkV
+// cvar_t		  vid_gamma = {"gamma", "1.0", CVAR_ARCHIVE};		// johnfitz -- moved here from view.c
+// cvar_t		  vid_contrast = {"contrast", "1.0", CVAR_ARCHIVE}; // QuakeSpasm, MarkV
+cvar_t		  hdr_enabled = {"hdr_enabled", "0", CVAR_ARCHIVE}; // HDR
+cvar_t		  tonemap_shoulder = {"tonemap_shoulder", "0.18", CVAR_ARCHIVE}; // HDR
+cvar_t		  tonemap_toe = {"tonemap_toe", "0.95", CVAR_ARCHIVE}; // HDR
+cvar_t		  tonemap_blowout = {"tonemap_blowout", "0", CVAR_ARCHIVE}; // HDR
+cvar_t		  hdr_peak = {"hdr_peak", "400", CVAR_ARCHIVE}; // HDR
+cvar_t		  hdr_paperscene = {"hdr_paperscene", "200", CVAR_ARCHIVE}; // HDR
+cvar_t		  hdr_paperui = {"hdr_paperui", "80", CVAR_ARCHIVE}; // HDR
+cvar_t		  sdr_paperscene = {"sdr_paperscene", "80", CVAR_ARCHIVE}; // HDR
+cvar_t		  sdr_paperui = {"sdr_paperui", "80", CVAR_ARCHIVE}; // HDR
 #if defined(_DEBUG)
 static cvar_t r_raydebug = {"r_raydebug", "0", 0};
 #endif
@@ -189,8 +199,16 @@ VID_Gamma_Init -- call on init
 */
 static void VID_Gamma_Init (void)
 {
-	Cvar_RegisterVariable (&vid_gamma);
-	Cvar_RegisterVariable (&vid_contrast);
+	// Cvar_RegisterVariable (&vid_gamma);
+	// Cvar_RegisterVariable (&vid_contrast);
+	Cvar_RegisterVariable (&tonemap_shoulder);
+	Cvar_RegisterVariable (&tonemap_toe);
+	Cvar_RegisterVariable (&tonemap_blowout);
+	Cvar_RegisterVariable (&hdr_peak);
+	Cvar_RegisterVariable (&hdr_paperscene);
+	Cvar_RegisterVariable (&hdr_paperui);
+	Cvar_RegisterVariable (&sdr_paperscene);
+	Cvar_RegisterVariable (&sdr_paperui);
 }
 
 /*
@@ -1461,14 +1479,31 @@ static void GL_InitDevice (void)
 
 	if (extended_format_support == VK_TRUE)
 	{
-		vkGetPhysicalDeviceFormatProperties (vulkan_physical_device, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &format_properties);
-		qboolean a2_b10_g10_r10_support = (format_properties.optimalTilingFeatures & REQUIRED_COLOR_BUFFER_FEATURES) == REQUIRED_COLOR_BUFFER_FEATURES;
+		// vkGetPhysicalDeviceFormatProperties (vulkan_physical_device, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &format_properties);
+		// qboolean a2_b10_g10_r10_support = (format_properties.optimalTilingFeatures & REQUIRED_COLOR_BUFFER_FEATURES) == REQUIRED_COLOR_BUFFER_FEATURES;
+		//
+		// if (a2_b10_g10_r10_support)
+		// {
+		// 	Con_Printf ("Using A2B10G10R10 color buffer format\n");
+		// 	vulkan_globals.color_format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+		// }
 
-		if (a2_b10_g10_r10_support)
+		vkGetPhysicalDeviceFormatProperties (vulkan_physical_device, VK_FORMAT_R16G16B16A16_SFLOAT, &format_properties);
+		qboolean hdr_support = (format_properties.optimalTilingFeatures & REQUIRED_COLOR_BUFFER_FEATURES) == REQUIRED_COLOR_BUFFER_FEATURES;
+
+		if (hdr_support)
 		{
-			Con_Printf ("Using A2B10G10R10 color buffer format\n");
-			vulkan_globals.color_format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+			Con_Printf ("Using VK_FORMAT_R16G16B16A16_SFLOAT color buffer format\n");
+			vulkan_globals.color_format = VK_FORMAT_R16G16B16A16_SFLOAT;
 		}
+		else
+		{
+			Sys_Error ("HDR failed vkGetPhysicalDeviceFormatProperties.");
+		}
+	}
+	else
+	{
+		Sys_Error ("HDR failed extended_format_support.");
 	}
 
 	// Find depth format
@@ -1657,7 +1692,6 @@ static void GL_DestroyRenderResources (void)
 	R_DestroyPipelines ();
 
 	R_DestroyRenderTargets ();
-
 	R_DestroySwapchain ();
 	R_DestroyRenderPasses ();
 }
@@ -1868,11 +1902,12 @@ qboolean GL_BeginRendering (qboolean use_tasks, task_handle_t *begin_rendering_t
 	const qboolean	 oit_mode_changed = (requested_oit_mode != frame_oit_mode);
 	frame_oit_mode = requested_oit_mode;
 	const qboolean render_pass_setup_changed = R_SetupRenderPasses ();
+	const qboolean bloom_setup_changed = R_BloomHDRMipsChanged ();
 
 	int render_width, render_height;
 	VID_GetRenderSize (&render_width, &render_height);
 	const qboolean render_size_changed = render_width != vid.render_width || render_height != vid.render_height;
-	if (vid.restart_next_frame || (render_resources_created && (oit_mode_changed || render_pass_setup_changed || render_size_changed)))
+	if (vid.restart_next_frame || (render_resources_created && (oit_mode_changed || render_pass_setup_changed || render_size_changed || bloom_setup_changed)))
 	{
 		VID_Restart (false);
 		vid.restart_next_frame = false;
@@ -1942,13 +1977,23 @@ static void GL_RecordOITResolveContext (end_rendering_parms_t *parms, VkRect2D r
 
 void R_DrawPostprocess (cb_context_t *cbx)
 {
+	//GL_Viewport (cbx, 0, 0, vid.width, vid.height, 0.0f, 1.0f);
+	//float postprocess_values[2] = {vid_gamma.value, q_min (2.0f, q_max (1.0f, vid_contrast.value))};
+
+	// HDR tonemap values
 	GL_Viewport (cbx, 0, 0, vid.width, vid.height, 0.0f, 1.0f);
-	float postprocess_values[2] = {vid_gamma.value, q_min (2.0f, q_max (1.0f, vid_contrast.value))};
+	float postprocess_values[5] = {
+		tonemap_shoulder.value,
+		hdr_enabled.value ? tonemap_toe.value : tonemap_toe.value * 0.95f, // good enough correction against SDR mismatch
+		hdr_enabled.value ? hdr_peak.value : 80.f,
+		hdr_enabled.value ? hdr_paperscene.value : sdr_paperscene.value,
+		tonemap_blowout.value,
+	};
 
 	R_BindPipeline (cbx, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkan_globals.postprocess_pipeline);
 	vkCmdBindDescriptorSets (
 		cbx->cb, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkan_globals.postprocess_pipeline.layout.handle, 0, 1, &vulkan_globals.postprocess_descriptor_set, 0, NULL);
-	R_PushConstants (cbx, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 2 * sizeof (float), postprocess_values);
+	R_PushConstants (cbx, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof (postprocess_values), postprocess_values);
 	vkCmdDraw (cbx->cb, 3, 1, 0, 0);
 }
 
@@ -2410,6 +2455,7 @@ void VID_Init (void)
 #if defined(_DEBUG)
 	Cvar_RegisterVariable (&r_raydebug);
 #endif
+	Cvar_RegisterVariable (&hdr_enabled);
 	Cvar_SetCallback (&vid_fullscreen, VID_Changed_f);
 	Cvar_SetCallback (&vid_width, VID_Changed_f);
 	Cvar_SetCallback (&vid_height, VID_Changed_f);

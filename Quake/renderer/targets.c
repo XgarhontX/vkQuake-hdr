@@ -24,6 +24,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 #include "ssao.h"
+#include "bloomhdr.h"
 #include "targets.h"
 
 static VkImage		   depth_buffer;
@@ -894,6 +895,7 @@ void R_CreateRenderTargets (VkPhysicalDevice physical_device, uint32_t image_cou
 		GL_CreateUIColorBuffer ();
 	GL_CreateDepthBuffer ();
 	R_CreateSSAO (depth_buffer);
+	R_CreateBloomHDR (color_buffers_view);
 	R_CreateRenderPasses ();
 	GL_CreateFrameBuffers (image_count, swapchain_views);
 }
@@ -967,6 +969,7 @@ void R_DestroyRenderTargets (void)
 	}
 	vkDestroyImageView (vulkan_globals.device, depth_buffer_view, NULL);
 	R_DestroySSAO ();
+	R_DestroyBloomHDR ();
 	vkDestroyImage (vulkan_globals.device, depth_buffer, NULL);
 	R_FreeVulkanMemory (&depth_buffer_memory, &num_vulkan_misc_allocations);
 
