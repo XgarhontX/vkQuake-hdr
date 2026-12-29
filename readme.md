@@ -1,3 +1,20 @@
+# 💡 vkQuake-hdr
+A fork that upgrades the framebuffer to floating point for unclipped HDR values (and scRGB output), offering a 2015-era PBR style regrade.
+- Replaced gamma and contrast curves for [GTSport Tonemap](https://github.com/XgarhontX/vkQuake-hdr/blob/master/Shaders/postprocess.frag).
+- [Call of Duty: Advanced Warfare-style Bloom](https://github.com/XgarhontX/vkQuake-hdr/blob/master/Shaders/bloomhdr_downsample.inc) from HDR values.
+- [Inverse tonemap on cubemap skybox](https://github.com/XgarhontX/vkQuake-hdr/blob/master/Shaders/sky_cube.frag) to reach new tonemap white point.
+- Customizable! See "HDR Rendering & Output" submenu.
+
+[![vk-Quake-2026-10-25-01-58-51-085854-2-095741.avif](https://i.postimg.cc/XNDDjfbG/vk-Quake-2026-10-25-01-58-51-085854-2-095741.avif)](https://postimg.cc/G9Gjzs9d)
+[![vk-Quake-2026-10-25-02-33-35-093338-2-095702.avif](https://i.postimg.cc/h433DLBQ/vk-Quake-2026-10-25-02-33-35-093338-2-095702.avif)](https://postimg.cc/t7WzDV79)
+[![vk-Quake-2026-10-25-02-38-14-093817-2-095711.avif](https://i.postimg.cc/KjV902NC/vk-Quake-2026-10-25-02-38-14-093817-2-095711.avif)](https://postimg.cc/kRQF5LLy)
+[![vk-Quake-2026-12-28-22-32-31-063234.avif](https://i.postimg.cc/5Nrr9wwb/vk-Quake-2026-12-28-22-32-31-063234.avif)](https://postimg.cc/Yh1RbLns)
+[![vk-Quake-2026-12-28-22-35-14-063517.avif](https://i.postimg.cc/kXHHMxx7/vk-Quake-2026-12-28-22-35-14-063517.avif)](https://postimg.cc/zVn70HtQ)
+[![vk-Quake-2026-10-27-11-16-24-181627-111717.avif](https://i.postimg.cc/1RYYmGQ4/vk-Quake-2026-10-27-11-16-24-181627-111717.avif)](https://postimg.cc/F13xGJ1Q)
+[![vk-Quake-2026-10-25-01-59-44-085946-100733.avif](https://i.postimg.cc/fWggzcN3/vk-Quake-2026-10-25-01-59-44-085946-100733.avif)](https://postimg.cc/HjXt37jH)
+[![vk-Quake-2026-10-25-03-03-15-100318-100653.avif](https://i.postimg.cc/mZ66LYst/vk-Quake-2026-10-25-03-03-15-100318-100653.avif)](https://postimg.cc/MXVYtjXS)
+[![vk-Quake-2026-12-28-22-44-37-064438.avif](https://i.postimg.cc/WbyypMMV/vk-Quake-2026-12-28-22-44-37-064438.avif)](https://postimg.cc/WhM8XqWY)
+
 # 🌋 vkQuake
 [![Windows CI](https://github.com/Novum/vkQuake/actions/workflows/build-windows.yml/badge.svg)](https://github.com/Novum/vkQuake/actions/workflows/build-windows.yml) [![Windows CI](https://github.com/Novum/vkQuake/actions/workflows/build-mingw.yml/badge.svg)](https://github.com/Novum/vkQuake/actions/workflows/build-mingw.yml) [![Windows CI](https://github.com/Novum/vkQuake/actions/workflows/build-msys2-clangarm64.yml/badge.svg)](https://github.com/Novum/vkQuake/actions/workflows/build-msys2-clangarm64.yml) [![Linux CI](https://github.com/Novum/vkQuake/actions/workflows/build-linux.yml/badge.svg)](https://github.com/Novum/vkQuake/actions/workflows/build-linux.yml) [![macOS CI](https://github.com/Novum/vkQuake/actions/workflows/build-mac.yml/badge.svg)](https://github.com/Novum/vkQuake/actions/workflows/build-mac.yml) [![Formatting](https://github.com/Novum/vkQuake/actions/workflows/clang-format-check.yml/badge.svg)](https://github.com/Novum/vkQuake/actions/workflows/clang-format-check.yml)
 
