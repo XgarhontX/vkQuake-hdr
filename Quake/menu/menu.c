@@ -176,6 +176,7 @@ extern cvar_t scr_showspeed;
 extern cvar_t scr_saveicon;
 extern cvar_t cl_confirmquit;
 extern cvar_t scr_style;
+extern cvar_t scr_sbarautohide;
 extern cvar_t autoload;
 extern cvar_t autofastload;
 extern cvar_t r_rtshadows;
@@ -1811,6 +1812,7 @@ enum
 	GAME_OPT_INVMOUSE,
 	GAME_OPT_HUD_DETAIL,
 	GAME_OPT_HUD_STYLE,
+	GAME_OPT_HUD_AUTOHIDE,
 	GAME_OPT_CROSSHAIR,
 	GAME_OPT_CROSSHAIR_SIZE,
 	GAME_OPT_CROSSHAIR_COLOR,
@@ -1963,6 +1965,10 @@ static void M_GameOptions_AdjustSliders (int dir, qboolean mouse)
 		break;
 	case GAME_OPT_HUD_STYLE:
 		Cvar_SetValue ("scr_style", ((int)scr_style.value + 3 + dir) % 3);
+		break;
+	case GAME_OPT_HUD_AUTOHIDE:
+		f = M_GetSliderPos (0, 10, scr_sbarautohide.value, false, mouse, clamped_mouse, dir, 0.1, 999);
+		Cvar_SetValue ("scr_sbarautohide", f);
 		break;
 	case GAME_OPT_FAST_LOADING: // use fast loading when possible
 		Cvar_SetValue ("autofastload", ((int)autofastload.value + 2 + dir) % 2);
@@ -2169,6 +2175,11 @@ static void M_GameOptions_Draw (cb_context_t *cbx)
 				M_Print (cbx, MENU_VALUE_X, y, "Classic");
 			else
 				M_Print (cbx, MENU_VALUE_X, y, "Modern");
+			break;
+			
+		case GAME_OPT_HUD_AUTOHIDE:
+			M_Print (cbx, MENU_LABEL_X, y, "HUD Auto Hide");
+			M_DrawSlider (cbx, MENU_SLIDER_X, y, scr_sbarautohide.value / 10.0f, scr_sbarautohide.value <= 0 ? "off" : va ("%.1f s", scr_sbarautohide.value));
 			break;
 
 		case GAME_OPT_CROSSHAIR:
@@ -5097,6 +5108,7 @@ void M_UpdateMouse (void)
 											(hdr_options_cursor == HDR_OPT_BLOOM_THRESHOLD) || (hdr_options_cursor == HDR_OPT_BLOOM_MIPS);
 
 		const bool game_option_has_sliders = ((game_options_cursor >= GAME_OPT_SCALE) && (game_options_cursor <= GAME_OPT_VIEWROLL)) ||
+											 (game_options_cursor == GAME_OPT_HUD_AUTOHIDE) ||
 											 (game_options_cursor == GAME_OPT_CROSSHAIR_SIZE) || (game_options_cursor == GAME_OPT_CROSSHAIR_OPACITY);
 
 		if (keydown[K_MOUSE1] && (m_state == m_game) && game_option_has_sliders)
